@@ -1,3 +1,9 @@
+## 2.10.2
+
+### Fixes
+
+- Fix an `AnimationController.dispose() called more than once` error when a list or grid goes away just as an inserted item finishes entering. This could happen even with a zero-duration insertion.
+
 ## 2.10.1
 
 ### Fixes
