@@ -23,7 +23,10 @@ class Item {
   AnimationController? _entranceController;
 
   void dispose() {
-    _entranceController?.dispose();
+    // The entrance may have finished with its completion still queued.
+    final controller = _entranceController;
+    _entranceController = null;
+    controller?.dispose();
     builder.dispose();
     placeholderSize.dispose();
   }
