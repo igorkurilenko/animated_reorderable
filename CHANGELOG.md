@@ -1,3 +1,9 @@
+## 2.10.3
+
+### Fixes
+
+- Ignore a drag, swipe or screen reader move if the item has moved or gone away before the action starts. The action could move or remove the item that took its place.
+
 ## 2.10.2
 
 ### Fixes
