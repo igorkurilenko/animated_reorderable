@@ -22,11 +22,16 @@ class Item {
   final entrance = ProxyAnimation(kAlwaysCompleteAnimation);
   AnimationController? _entranceController;
 
-  void dispose() {
-    // The entrance may have finished with its completion still queued.
+  // Clear ownership before notifying listeners or disposing the controller:
+  // the entrance's completion may already be queued.
+  AnimationController? _takeEntranceController() {
     final controller = _entranceController;
     _entranceController = null;
-    controller?.dispose();
+    return controller;
+  }
+
+  void dispose() {
+    _takeEntranceController()?.dispose();
     builder.dispose();
     placeholderSize.dispose();
   }
@@ -52,9 +57,8 @@ extension ItemAnimations on Item {
   /// Completes the item's [Item.entrance] at once, and returns how far it
   /// had got.
   double stopEntrance() {
-    final controller = _entranceController;
+    final controller = _takeEntranceController();
     if (controller == null) return 1.0;
-    _entranceController = null;
     final value = controller.value;
     entrance.parent = kAlwaysCompleteAnimation;
     controller.dispose();

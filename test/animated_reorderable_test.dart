@@ -89,8 +89,7 @@ void main() {
       await tester.pumpWidget(
         Builder(
           builder: (_) {
-            grid.items.add(2);
-            grid.state.insertItem(2, duration: Duration.zero);
+            grid.insert(2, 2, duration: Duration.zero);
             return const SizedBox();
           },
         ),
@@ -5297,9 +5296,13 @@ class _TestList {
         null => null,
       };
 
-  void insert(int index, int id) {
+  void insert(int index, int id, {Duration? duration}) {
     items.insert(index, id);
-    state.insertItem(index);
+    if (duration == null) {
+      state.insertItem(index);
+    } else {
+      state.insertItem(index, duration: duration);
+    }
   }
 
   void removeAt(int index) {
