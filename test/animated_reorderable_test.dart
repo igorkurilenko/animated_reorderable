@@ -77,6 +77,30 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('replaces a grid in the frame of an instant insertion', (
+      tester,
+    ) async {
+      final grid = _TestList(2, grid: true);
+      await tester.pumpWidget(Builder(builder: (_) => grid.build()));
+      final controllers = _undisposed('AnimationController');
+
+      // The entrance finishes in build, but the grid goes away before
+      // the completion callback runs.
+      await tester.pumpWidget(
+        Builder(
+          builder: (_) {
+            grid.insert(2, 2, duration: Duration.zero);
+            return const SizedBox();
+          },
+        ),
+      );
+      await tester.pump();
+
+      expect(grid.key.currentState, isNull);
+      expect(controllers, isEmpty);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('disposes the animations of held and interrupted items', (
       tester,
     ) async {
@@ -5272,9 +5296,13 @@ class _TestList {
         null => null,
       };
 
-  void insert(int index, int id) {
+  void insert(int index, int id, {Duration? duration}) {
     items.insert(index, id);
-    state.insertItem(index);
+    if (duration == null) {
+      state.insertItem(index);
+    } else {
+      state.insertItem(index, duration: duration);
+    }
   }
 
   void removeAt(int index) {
