@@ -1996,6 +1996,132 @@ void main() {
     });
   });
 
+  group('input while the list changes', () {
+    testWidgets('ignores a pointer on a removed item before the next frame', (
+      tester,
+    ) async {
+      final list = _TestList(3);
+      await tester.pumpWidget(list.build());
+      final point = tester.getCenter(find.text('1'));
+
+      list.removeAt(1);
+      await tester.tapAt(point);
+      expect(tester.takeException(), isNull);
+      await tester.pumpAndSettle();
+      expect(list.items, [0, 2]);
+    });
+
+    testWidgets('does not offer a stale press to the new item with its key', (
+      tester,
+    ) async {
+      final calls = <String>[];
+      final key = GlobalKey<AnimatedReorderableState>();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: AnimatedReorderable.list(
+            key: key,
+            keyGetter: ValueKey.new,
+            reorder: ReorderOptions(
+              gestureRecognizerFactory: (_) {
+                calls.add('drag');
+                return DelayedMultiDragGestureRecognizer();
+              },
+            ),
+            swipeToRemove: SwipeToRemoveOptions(
+              onSwipeToRemove: _ignore,
+              directionGetter: (index) {
+                calls.add('swipe $index');
+                return AxisDirection.left;
+              },
+            ),
+            listView: _fiveLabels(),
+          ),
+        ),
+      );
+      final point = tester.getCenter(find.text('4'));
+      calls.clear();
+      await tester.tapAt(point);
+      expect(calls, unorderedEquals(['drag', 'swipe 4']));
+
+      key.currentState!
+        ..removeItem(4, (_, _) => const SizedBox())
+        ..insertItem(4);
+      calls.clear();
+      await tester.tapAt(point);
+      expect(calls, isEmpty);
+      await tester.pumpAndSettle();
+    });
+
+    for (final gesture in ['drag', 'swipe']) {
+      for (final change in ['shifted', 'replaced', 'unaffected']) {
+        testWidgets('$gesture starts only on the original item: $change', (
+          tester,
+        ) async {
+          final calls = <String>[];
+          final labels = ['0', '1', '2', '3'];
+          await tester.pumpWidget(
+            _withCallbacks(calls, items: labels, onSwipeToRemove: _ignore),
+          );
+          final state = tester.state<AnimatedReorderableState>(
+            find.byType(AnimatedReorderable),
+          );
+          final press = await tester.startGesture(
+            tester.getCenter(find.text('1')),
+          );
+          final index = switch (change) {
+            'shifted' => 0,
+            'replaced' => 1,
+            _ => 3,
+          };
+          final label = labels.removeAt(index);
+          state.removeItem(index, (_, _) => const SizedBox());
+          if (change == 'replaced') {
+            labels.insert(index, label);
+            state.insertItem(index);
+          }
+          await tester.pump();
+          if (gesture == 'drag') {
+            await tester.pump(kLongPressTimeout);
+          } else {
+            await press.moveBy(const Offset(-40, 0));
+          }
+          await press.cancel();
+          await tester.pumpAndSettle();
+
+          if (change == 'unaffected') {
+            expect(calls.first, '$gesture start 1');
+            expect(calls.last, '$gesture end 1');
+          } else {
+            expect(calls, isEmpty);
+          }
+        });
+      }
+    }
+
+    testWidgets('a screen reader cannot move a different item at the index', (
+      tester,
+    ) async {
+      final list = _TestList(4);
+      await tester.pumpWidget(list.build());
+      final moveFirst = _semanticMove(tester, 0, 'Move to the end');
+      final moveSecond = _semanticMove(tester, 1, 'Move to the end');
+
+      list.removeAt(0);
+      moveFirst();
+      moveSecond();
+      expect(list.reorders, 0);
+      list.insert(0, 0);
+      moveFirst();
+      await tester.pumpAndSettle();
+      moveFirst();
+      expect(list.reorders, 0);
+
+      _move(tester, 0, 'Move to the end');
+      await tester.pumpAndSettle();
+      expect(list.items, [1, 2, 3, 0]);
+    });
+  });
+
   group('screen readers', () {
     testWidgets('find items a reorder moves in place in their new slots', (
       tester,
@@ -5129,15 +5255,15 @@ class _ChildrenList {
   );
 }
 
-/// A list of five labels that records its drag and swipe callbacks in
-/// [calls].
+/// A list of labels that records its drag and swipe callbacks in [calls].
 Widget _withCallbacks(
   List<String> calls, {
+  List<String>? items,
   SwipeToRemoveCallback? onSwipeToRemove,
   ItemDragEndCallback? onDragEnd,
   ItemDragEndCallback? onSwipeEnd,
 }) {
-  final labels = ['0', '1', '2', '3', '4'];
+  final labels = items ?? ['0', '1', '2', '3', '4'];
   String update(String name, DragUpdateDetails details, int index) =>
       '$name update $index ${details.delta} ${details.primaryDelta}';
   return MaterialApp(

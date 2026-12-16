@@ -811,6 +811,27 @@ void _clipTests() => group('clips', () {
 void _screenReaderTests() => group('screen readers', () {
   String label(Object list) => 'Move to $list';
 
+  testWidgets('ignores a move to another list from a stale index', (
+    tester,
+  ) async {
+    final board = _Board({
+      'a': [0, 1, 2],
+      'b': [10],
+    }, moveToListLabel: label);
+    await tester.pumpWidget(board.build());
+
+    _move(tester, 0, 'Move to the end');
+    _move(tester, 0, 'Move to b');
+    await tester.pumpAndSettle();
+    expect(board.moves, isEmpty);
+    expect(board.columns['a'], [1, 2, 0]);
+
+    _move(tester, 0, 'Move to b');
+    await tester.pumpAndSettle();
+    expect(board.columns['a'], [1, 2]);
+    expect(board.columns['b'], [10, 0]);
+  });
+
   testWidgets('moves an item to another list as a screen reader does', (
     tester,
   ) async {

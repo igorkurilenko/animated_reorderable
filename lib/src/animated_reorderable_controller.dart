@@ -477,6 +477,10 @@ class AnimatedReorderableController implements ItemHost {
       _items.renderedItems.where((x) => x.index == index).firstOrNull;
 
   @override
+  bool isCurrentItem(int index, widgets.GlobalKey childKey) =>
+      _items.itemAt(index: index)?.childKey == childKey;
+
+  @override
   bool isReorderable(int index) =>
       reorder.reorderableGetter?.call(index) ?? true;
 
@@ -776,6 +780,11 @@ class AnimatedReorderableController implements ItemHost {
     null => _recognizeDrag(item, event, context),
   };
 
+  /// The overlay that can lift [target]. The list may have changed since
+  /// pointer down, while the recognizer waited for a long press or swipe.
+  OverlayCoordinator? _overlayForGestureStart(model.OverlayedItem target) =>
+      _items.itemAt(index: target.index) == target.item ? _overlay : null;
+
   /// Starts a drag session for [item] if [event] starts a drag of it.
   void _recognizeDrag(
     model.OverlayedItem item,
@@ -787,8 +796,7 @@ class AnimatedReorderableController implements ItemHost {
       event,
       context: context,
       onDragStart: (details, item) {
-        final overlay = _overlay;
-        if (overlay == null) return;
+        if (_overlayForGestureStart(item) == null) return;
         item.recognizerFactory = createImmediateDragGestureRecognizer;
         session = _drag = DragSession(item: item, host: this)..start(details);
       },
@@ -811,7 +819,7 @@ class AnimatedReorderableController implements ItemHost {
       context: context,
       swipeDirection: direction,
       onSwipeStart: (details, item) {
-        final overlay = _overlay;
+        final overlay = _overlayForGestureStart(item);
         if (overlay == null) return;
         session = SwipeSession(
           item: item,
