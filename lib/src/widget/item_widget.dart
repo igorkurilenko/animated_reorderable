@@ -57,6 +57,8 @@ class ListMoves {
 
 /// What an item widget asks of the controller, and what it tells it.
 abstract interface class ItemHost {
+  /// Whether the item built at [index] with [childKey] is still there.
+  bool isCurrentItem(int index, GlobalKey childKey);
   bool isReorderable(int index);
   bool isDraggable(int index);
   SwipeDirection? swipeToRemoveDirectionAt(int index);
@@ -133,6 +135,11 @@ class ItemWidget extends StatefulWidget {
   /// The moves a screen reader can make with the item.
   final SemanticMoves semanticMoves;
   final ItemHost host;
+
+  // The list changes before the next frame replaces its listeners and
+  // actions. A new item can reuse the key, but not the child's key.
+  ItemHost? get _hostForInput =>
+      host.isCurrentItem(index, childKey) ? host : null;
 
   @override
   State<ItemWidget> createState() => _ItemWidgetState();
@@ -493,26 +500,28 @@ class _ItemWidgetState extends State<ItemWidget>
       CustomSemanticsAction.getIdentifier(CustomSemanticsAction(label: label));
     }
 
+    // Keep the item that offered the move, even if this state is reused.
+    final target = widget;
     return Semantics(
       key: _semanticMovesKey,
       container: true,
       customSemanticsActions: {
         for (final (label, move) in moves)
           CustomSemanticsAction(label: label): () =>
-              host.makeSemanticMove(index, move),
+              target._hostForInput?.makeSemanticMove(target.index, move),
         for (final (:list, :label) in toLists.moves)
           CustomSemanticsAction(label: label): () =>
-              host.moveToList(index, list),
+              target._hostForInput?.moveToList(target.index, list),
       },
       child: item,
     );
   }
 
   void _recognizeSwipe(PointerDownEvent event) =>
-      host.recognizeSwipe(this, event);
+      widget._hostForInput?.recognizeSwipe(this, event);
 
   void _recognizeDrag(PointerDownEvent event) =>
-      host.recognizeReorderDrag(this, event);
+      widget._hostForInput?.recognizeReorderDrag(this, event);
 }
 
 class _InPlace extends SingleChildRenderObjectWidget {
