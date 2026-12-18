@@ -1,3 +1,9 @@
+## 2.10.4
+
+### Maintenance
+
+- Silence Flutter 3.50's deprecation notice for the `Material` import. Flutter's `ListTile` and `InkWell` still need that `Material` for their ink to move and fade with the item.
+
 ## 2.10.3
 
 ### Fixes
