@@ -1,3 +1,6 @@
+// Flutter's InkWell and ListTile can't paint on material_ui's Material.
+// Keep Flutter's Material so their ink moves and fades with the item.
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart' show Material, MaterialType;
 import 'package:flutter/widgets.dart';
 
